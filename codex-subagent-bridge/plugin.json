@@ -1,0 +1,26 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "codex-subagent-bridge",
+  "displayName": "Codex Subagent Bridge",
+  "version": "1.0.0",
+  "description": "Delegate autonomous coding, debugging, architecture, and review tasks to OpenAI Codex (GPT-6.2 Sol & Astra) as external subagents via MCP.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Check Codex bridge health and list verified Sol/Astra models and reasoning levels",
+    "Delegate a read-only architecture review of this repository to GPT-6.2 Astra (xhigh)",
+    "Have GPT-6.2 Sol (high) implement and test a scoped change in an isolated Git worktree"
+  ],
+  "author": {
+    "name": "YUKE_MECH"
+  },
+  "license": "MIT",
+  "keywords": [
+    "codex",
+    "openai",
+    "subagent",
+    "multi-agent",
+    "cross-harness",
+    "mcp",
+    "code-review"
+  ]
+}

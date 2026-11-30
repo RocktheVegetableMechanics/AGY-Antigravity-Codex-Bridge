@@ -1,0 +1,66 @@
+{
+  "$comment": "Configurable Codex model aliases. Add or update future models here or in ${PLUGIN_DATA}/models.local.json without modifying bridge source code.",
+  "default_alias": "sol-medium",
+  "aliases": {
+    "sol-low": {
+      "model": "gpt-6.2-sol",
+      "effort": "low",
+      "role": "Fast bounded checks, lightweight exploration, low-cost smoke tasks"
+    },
+    "sol-medium": {
+      "model": "gpt-6.2-sol",
+      "effort": "medium",
+      "role": "Bounded repository exploration and routine engineering tasks"
+    },
+    "sol-high": {
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "role": "Concrete implementation, debugging, testing, and routine code reviews"
+    },
+    "sol-xhigh": {
+      "model": "gpt-6.2-sol",
+      "effort": "xhigh",
+      "role": "Complex implementation, multi-file refactoring, and deeper debugging"
+    },
+    "sol-max": {
+      "model": "gpt-6.2-sol",
+      "effort": "max",
+      "role": "Maximum-depth Sol reasoning for very hard implementation tasks"
+    },
+    "astra-low": {
+      "model": "gpt-6.2-astra",
+      "effort": "low",
+      "role": "Low-cost independent second opinion"
+    },
+    "astra-medium": {
+      "model": "gpt-6.2-astra",
+      "effort": "medium",
+      "role": "Moderate architectural analysis and design review"
+    },
+    "astra-high": {
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "role": "Complex reasoning, architecture design, and difficult debugging"
+    },
+    "astra-xhigh": {
+      "model": "gpt-6.2-astra",
+      "effort": "xhigh",
+      "role": "Independent critical reviews, high-stakes planning, and hard root-cause analysis"
+    },
+    "astra-max": {
+      "model": "gpt-6.2-astra",
+      "effort": "max",
+      "role": "Maximum-depth Astra reasoning for critical architectural or security audits"
+    },
+    "sol61-high": {
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "role": "Previous-generation Sol fallback"
+    },
+    "astra6-high": {
+      "model": "gpt-6-astra",
+      "effort": "high",
+      "role": "Previous-generation Astra fallback"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+# Local installation backups and config snapshots (contains local paths / config.json snapshots)
+_install_backup/
+
+# Local runtime overrides, logs, and credentials
+*.local.json
+.env
+.env.*
+*.log
+*.bak
+
+# Node.js
+node_modules/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

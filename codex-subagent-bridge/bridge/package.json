@@ -1,0 +1,7 @@
+{
+  "name": "codex-subagent-bridge-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "description": "Harness-independent zero-dependency Codex execution backend and MCP stdio server."
+}
