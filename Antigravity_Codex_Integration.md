@@ -1,7 +1,7 @@
 # Antigravity × OpenAI Codex 原生插件集成指南（`codex-subagent-bridge`）
 
-> **版本**：`1.0.0` ｜ **更新日期**：2026-11-29  
-> **运行环境**：Windows 11 / Antigravity App `44.9.1`（Language Server `hub-2.36.0`）/ OpenAI Codex CLI `0.169.1`（ChatGPT 登录）/ Node.js `v24.19.0`  
+> **版本**：`1.1.0` ｜ **更新日期**：2026-12-01  
+> **运行环境**：Windows 11 / Antigravity App `44.9.1`（Language Server `hub-2.36.0`）/ OpenAI Codex CLI `0.172.0`（ChatGPT 登录）/ Node.js `v24.19.0`  
 > **状态**：**已构建、全局安装并完成端到端实测验证**
 
 本插件让 Antigravity 中任意兼容主模型（包括 **Gemini 4 Neon**、**Carbon** 等）作为**编排者（Orchestrator）**，通过标准 MCP 工具将具体编码、调试、测试、架构设计与独立评审任务自主委托给本机运行的 **OpenAI Codex CLI** 外部子代理（**GPT-6.2 Sol**、**GPT-6.2 Astra** 等）。
@@ -68,12 +68,12 @@ Antigravity 主模型（Gemini 4 Neon / Carbon 等）
 | 工具名 | 职责 | 关键参数 |
 | --- | --- | --- |
 | `codex_check` | 检查 Codex CLI、ChatGPT 登录态、endpoint 连通性、数据目录可写性与并发容量 | 无 |
-| `codex_list_models` | 列出经本机目录核实的模型 slug、支持的推理深度、别名表与登录态 | `include_hidden` |
-| `codex_spawn` | 异步派发外部 Codex 任务并返回稳定任务 ID（`cx<12hex>`） | `task`, `cwd`, `alias` / `model`+`effort`, `sandbox`, `use_worktree`, `context`, `constraints`, `files`, `deliverables`, `timeout_ms`, `client_key`, `wait` |
+| `codex_list_models` | 列出经本机目录核实的模型 slug、支持的推理深度、Fast 模式 / `service_tiers`、别名表与登录态 | `include_hidden` |
+| `codex_spawn` | 异步派发外部 Codex 任务并返回稳定任务 ID（`cx<12hex>`） | `task`, `cwd`, `alias` / `model`+`effort`, `fast` / `service_tier`, `sandbox`, `use_worktree`, `context`, `constraints`, `files`, `deliverables`, `timeout_ms`, `client_key`, `wait` |
 | `codex_status` | 查看任务状态、最近进度事件、Token 用量与错误摘要（非阻塞） | `id` |
 | `codex_wait` | 有界等待任务完成（默认 120s，上限 300s；超时返回后后台 worker 继续运行） | `id`, `timeout_ms` |
 | `codex_result` | 获取结构化结果（最终消息、结构化错误码/类别、git 变更摘要、worktree 路径、日志产物路径） | `id` |
-| `codex_resume` | 在同一 Codex 会话/线程（`thread_id`）上追加后续任务，保留上下文 | `id`, `task`, `alias`/`model`/`effort`, `wait` |
+| `codex_resume` | 在同一 Codex 会话/线程（`thread_id`）上追加后续任务，保留上下文并支持动态切换模型/深度/Fast 模式 | `id`, `task`, `alias`/`model`/`effort`, `fast`/`service_tier`, `wait` |
 | `codex_cancel` | 终止运行中的 Codex 任务及其整个进程树（Windows `taskkill /T /F`） | `id` |
 | `codex_list` | 列出历史及运行中的委托任务 | `status`, `limit` |
 
@@ -99,7 +99,16 @@ Antigravity 主模型（Gemini 4 Neon / Carbon 等）
 | `astra-max` | `gpt-6.2-astra` (`max`) | 最高深度 Astra 审计（极高配额消耗） |
 | `sol61-high` / `astra6-high` | `gpt-6.1-sol` / `gpt-6-astra` (`high`) | 上一代回退别名 |
 
-> **严格不静默替换**：若传入未在目录核实的模型名或该模型不支持的推理深度，桥接层将返回 `MODEL_NOT_VERIFIED` / `EFFORT_NOT_SUPPORTED` 错误，绝不私自降级或替换。
+> **严格不静默替换**：若传入未在目录核实的模型名、该模型不支持的推理深度或不支持的 `service_tier` / Fast 模式，桥接层将返回 `MODEL_NOT_VERIFIED` / `EFFORT_NOT_SUPPORTED` / `SERVICE_TIER_NOT_SUPPORTED` 错误，绝不私自降级或替换。
+
+### 3.3 按次委托动态控制 Fast 模式（`fast` / `service_tier`）
+
+无需修改 `~/.codex/config.toml`，可在每次调用 `codex_spawn` 或 `codex_resume` 时独立开关 Fast 模式：
+
+- `fast: true`：显式为该次任务开启 Fast 模式（桥接层根据模型目录解析其 Fast tier ID，当前为 `-c service_tier="priority"`）。
+- `fast: false`：显式关闭 Fast 模式、强制回退标准速度（注入 `-c service_tier="default"`），即使本机 `~/.codex/config.toml` 全局设置了 `service_tier = "priority"` 也可按次覆盖。
+- 省略 `fast` 与 `service_tier`：`codex_spawn` 继承 `~/.codex/config.toml` 的全局设置；`codex_resume` 继承该任务上一轮的 `service_tier`（也可通过传参在续接轮次中动态切换）。
+- `service_tier`：可选高级覆写（如 `"priority"`、`"fast"`、`"default"`、`"flex"`）；若与 `fast` 布尔值冲突将返回 `BAD_SERVICE_TIER`。也支持在 `${PLUGIN_DATA}/models.local.json` 自定义别名中预设 `fast` 或 `service_tier`。
 
 ---
 
@@ -140,7 +149,7 @@ codex_spawn(task, cwd, alias/model+effort, sandbox, use_worktree, client_key)
 | `timeout` | `TIMEOUT` | 超过 `timeout_ms`，已终止进程树 |
 | `cancellation` | `CANCELLED` | 由编排者调用 `codex_cancel` 终止 |
 | `permission` | `CWD_DENIED`、`SANDBOX_DENIED`、`PERMISSION_DENIED`、`RECURSION_DENIED`、`CONCURRENT_WRITE_CONFLICT` | 目录受保护、禁止 `danger-full-access`、阻断递归委托或并发写冲突 |
-| `model` | `MODEL_NOT_VERIFIED`、`EFFORT_NOT_SUPPORTED`、`UNKNOWN_ALIAS`、`MODEL_UNAVAILABLE` | 模型未核实或不支持所选推理深度 |
+| `model` | `MODEL_NOT_VERIFIED`、`EFFORT_NOT_SUPPORTED`、`SERVICE_TIER_NOT_SUPPORTED`、`UNKNOWN_ALIAS`、`MODEL_UNAVAILABLE` | 模型未核实、不支持所选推理深度或不支持 Fast / `service_tier` |
 | `concurrency` | `CONCURRENCY_LIMIT` | 达到 `max_concurrent` 上限（默认 3） |
 | `runtime` | `SPAWN_FAILED`、`WORKTREE_FAILED`、`INTERRUPTED`、`PROCESS_FAILED` | 进程启动失败、worktree 异常或未知退出 |
 

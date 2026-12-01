@@ -16,7 +16,7 @@ Pair Antigravity's primary model with an independent OpenAI Codex reviewer runni
 
 - **Critical architecture, security, subtle concurrency, or high-stakes PRs**: `alias: "astra-xhigh"` (or `astra-high` for faster turnaround).
 - **Routine diff review, test coverage gaps, or implementation sanity checks**: `alias: "sol-high"` (or `sol-medium` for small changes).
-- Always respect explicit user model/effort overrides.
+- Always respect explicit user model, effort, and Fast mode (`fast` / `service_tier`) overrides.
 
 ## 2. Dispatch an Unbiased Read-Only Review
 

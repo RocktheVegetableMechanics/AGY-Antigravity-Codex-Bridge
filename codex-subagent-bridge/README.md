@@ -7,7 +7,7 @@ Native Antigravity plugin that lets any Antigravity orchestrator model (includin
 - **True Cross-Harness Delegation**: Codex runs as an independent coding agent (`codex exec` / `codex exec resume`) with its own context, tools, reasoning effort, and session lifecycle.
 - **Zero-Dependency Local MCP Server**: Pure Node.js (>= 18) stdio server bundled inside `${PLUGIN_ROOT}/bridge/`, storing persistent task state and verbose logs in `${PLUGIN_DATA}`.
 - **Existing ChatGPT Authentication Reuse**: Uses your installed Codex CLI login (`codex login status`), never extracts or logs tokens, and strips API-billing environment variables (`OPENAI_API_KEY`, etc.) from delegated workers so it never silently falls back to OpenAI API billing.
-- **Strict Model & Reasoning Controls**: Verified model catalog discovery with configurable aliases (`sol-low`..`sol-max`, `astra-low`..`astra-max`) and zero silent model substitution.
+- **Strict Model, Reasoning & Fast Mode Controls**: Verified model catalog discovery with configurable aliases (`sol-low`..`sol-max`, `astra-low`..`astra-max`), per-delegation Fast mode toggle (`fast: true` / `fast: false` or explicit `service_tier`), and zero silent substitution.
 - **Least-Privilege Security & Parallel Isolation**: Defaults to `read-only`, enforces directory/recursion/concurrency guards, blocks overlapping unisolated writes, and supports detached Git worktrees (`use_worktree: true`).
 
 ## Included Components

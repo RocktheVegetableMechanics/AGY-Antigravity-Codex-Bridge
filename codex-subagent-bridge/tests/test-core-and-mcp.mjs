@@ -29,7 +29,7 @@ fs.mkdirSync(wsB, { recursive: true });
 // Write a fake Codex catalog matching verified GPT-6.2 Sol & Astra models
 fs.writeFileSync(
   path.join(fakeCodexHome, 'config.toml'),
-  'model = "gpt-6.2-sol"\nmodel_catalog_json = "custom-catalog.json"\n',
+  'model = "gpt-6.2-sol"\nservice_tier = "priority"\nmodel_catalog_json = "custom-catalog.json"\n',
   'utf8'
 );
 fs.writeFileSync(
@@ -44,7 +44,11 @@ fs.writeFileSync(
         supported_reasoning_levels: [
           { effort: 'low' }, { effort: 'medium' }, { effort: 'high' },
           { effort: 'xhigh' }, { effort: 'max' }, { effort: 'ultra' }
-        ]
+        ],
+        service_tiers: [
+          { id: 'priority', name: 'Fast', description: '2x speed, increased usage' }
+        ],
+        additional_speed_tiers: ['fast']
       },
       {
         slug: 'gpt-6.2-astra',
@@ -54,7 +58,21 @@ fs.writeFileSync(
         supported_reasoning_levels: [
           { effort: 'low' }, { effort: 'medium' }, { effort: 'high' },
           { effort: 'xhigh' }, { effort: 'max' }
-        ]
+        ],
+        service_tiers: [
+          { id: 'priority', name: 'Fast', description: '2x speed, increased usage' }
+        ],
+        additional_speed_tiers: ['fast']
+      },
+      {
+        slug: 'gpt-standard-only',
+        display_name: 'GPT-Standard-Only',
+        visibility: 'list',
+        default_reasoning_level: 'low',
+        supported_reasoning_levels: [
+          { effort: 'low' }, { effort: 'medium' }
+        ],
+        service_tiers: []
       }
     ]
   }),
@@ -202,13 +220,21 @@ try {
     assert.equal(chk.payload.ok, true);
     assert.equal(chk.payload.auth.mode, 'chatgpt');
     assert.equal(chk.payload.auth.openai_api_key_stripped_for_workers, true);
+    assert.equal(chk.payload.codex.config_toml.service_tier, 'priority');
 
     const lm = await client.callTool('codex_list_models');
     assert.equal(lm.isError, false);
+    assert.equal(lm.payload.codex_config.default_service_tier, 'priority');
     assert.equal(lm.payload.aliases['sol-high'].verified, true);
+    assert.equal(lm.payload.aliases['sol-high'].supports_fast, true);
     assert.equal(lm.payload.aliases['astra-xhigh'].verified, true);
     assert.equal(lm.payload.aliases['astra-max'].verified, true);
     assert.ok(lm.payload.catalog_sources.includes('custom-catalog.json'));
+    const solEntry = lm.payload.models.find((m) => m.slug === 'gpt-6.2-sol');
+    const stdEntry = lm.payload.models.find((m) => m.slug === 'gpt-standard-only');
+    assert.equal(solEntry.supports_fast, true);
+    assert.equal(solEntry.service_tiers[0].id, 'priority');
+    assert.equal(stdEntry.supports_fast, false);
   });
 
   await test('4. Strict model/effort validation rejects unverified models without silent substitution', async () => {
@@ -303,9 +329,128 @@ try {
     assert.equal(parsedOut.thread_id, savedThreadId);
     assert.equal(parsedOut.model, 'gpt-6.2-sol');
     assert.equal(parsedOut.effort, 'high');
+    assert.equal(parsedOut.service_tier, null);
   });
 
-  await test('8. Isolated Git worktree protects uncommitted user changes and enables safe parallel writes', async () => {
+  await test('8. Per-delegation dynamic Fast mode (fast/service_tier) on spawn, resume, and validation', async () => {
+    // 8a. Explicitly enable Fast mode (fast: true -> service_tier="priority")
+    const fastOn = await client.callTool('codex_spawn', {
+      task: 'Fast mode on check',
+      cwd: wsA,
+      alias: 'sol-low',
+      fast: true,
+      wait: true,
+      wait_timeout_ms: 10000
+    });
+    assert.equal(fastOn.isError, false);
+    assert.equal(fastOn.payload.task.fast, true);
+    assert.equal(fastOn.payload.task.service_tier, 'priority');
+    const fastOnOut = JSON.parse(fastOn.payload.result.last_message);
+    assert.equal(fastOnOut.effort, 'low');
+    assert.equal(fastOnOut.service_tier, 'priority');
+
+    // 8b. Resume without fast/service_tier inherits previous task's Fast tier
+    const fastInherit = await client.callTool('codex_resume', {
+      id: fastOn.payload.task.id,
+      task: 'Resume inheriting fast tier',
+      wait: true,
+      wait_timeout_ms: 10000
+    });
+    assert.equal(fastInherit.isError, false);
+    assert.equal(fastInherit.payload.task.fast, true);
+    assert.equal(fastInherit.payload.task.service_tier, 'priority');
+    assert.equal(JSON.parse(fastInherit.payload.result.last_message).service_tier, 'priority');
+
+    // 8c. Dynamically disable Fast mode on resume (fast: false -> service_tier="default")
+    const fastOffResume = await client.callTool('codex_resume', {
+      id: fastOn.payload.task.id,
+      task: 'Resume switching back to standard speed',
+      fast: false,
+      wait: true,
+      wait_timeout_ms: 10000
+    });
+    assert.equal(fastOffResume.isError, false);
+    assert.equal(fastOffResume.payload.task.fast, false);
+    assert.equal(fastOffResume.payload.task.service_tier, 'default');
+    assert.equal(JSON.parse(fastOffResume.payload.result.last_message).service_tier, 'default');
+
+    // 8d. Explicitly disable Fast mode on spawn (overrides config.toml service_tier="priority")
+    const fastOffSpawn = await client.callTool('codex_spawn', {
+      task: 'Standard speed spawn check',
+      cwd: wsA,
+      alias: 'astra-low',
+      fast: false,
+      wait: true,
+      wait_timeout_ms: 10000
+    });
+    assert.equal(fastOffSpawn.isError, false);
+    assert.equal(fastOffSpawn.payload.task.fast, false);
+    assert.equal(fastOffSpawn.payload.task.service_tier, 'default');
+    assert.equal(JSON.parse(fastOffSpawn.payload.result.last_message).service_tier, 'default');
+
+    // 8e. Explicit service_tier="fast" passes through cleanly
+    const explicitFast = await client.callTool('codex_spawn', {
+      task: 'Explicit service_tier=fast check',
+      cwd: wsA,
+      model: 'gpt-6.2-sol',
+      effort: 'low',
+      service_tier: 'fast',
+      wait: true,
+      wait_timeout_ms: 10000
+    });
+    assert.equal(explicitFast.isError, false);
+    assert.equal(explicitFast.payload.task.fast, true);
+    assert.equal(explicitFast.payload.task.service_tier, 'fast');
+    assert.equal(JSON.parse(explicitFast.payload.result.last_message).service_tier, 'fast');
+
+    // 8f. Conflict & unsupported model validation (zero silent substitution)
+    const conflict1 = await client.callTool('codex_spawn', {
+      task: 'Conflict fast=true + default',
+      cwd: wsA,
+      alias: 'sol-low',
+      fast: true,
+      service_tier: 'default'
+    });
+    assert.equal(conflict1.isError, true);
+    assert.equal(conflict1.payload.error.code, 'BAD_SERVICE_TIER');
+    assert.equal(conflict1.payload.error.category, 'validation');
+
+    const conflict2 = await client.callTool('codex_spawn', {
+      task: 'Conflict fast=false + priority',
+      cwd: wsA,
+      alias: 'sol-low',
+      fast: false,
+      service_tier: 'priority'
+    });
+    assert.equal(conflict2.isError, true);
+    assert.equal(conflict2.payload.error.code, 'BAD_SERVICE_TIER');
+
+    const unsupported = await client.callTool('codex_spawn', {
+      task: 'Unsupported fast model',
+      cwd: wsA,
+      model: 'gpt-standard-only',
+      effort: 'low',
+      fast: true
+    });
+    assert.equal(unsupported.isError, true);
+    assert.equal(unsupported.payload.error.code, 'SERVICE_TIER_NOT_SUPPORTED');
+    assert.equal(unsupported.payload.error.category, 'model');
+
+    // Standard speed on gpt-standard-only succeeds
+    const standardOk = await client.callTool('codex_spawn', {
+      task: 'Standard speed on standard-only model',
+      cwd: wsA,
+      model: 'gpt-standard-only',
+      effort: 'low',
+      fast: false,
+      wait: true,
+      wait_timeout_ms: 10000
+    });
+    assert.equal(standardOk.isError, false);
+    assert.equal(standardOk.payload.task.service_tier, 'default');
+  });
+
+  await test('9. Isolated Git worktree protects uncommitted user changes and enables safe parallel writes', async () => {
     const w = await client.callTool('codex_spawn', {
       task: 'Create helper file MOCK_WRITE_FILE=src/helper.txt',
       cwd: wsA,
@@ -324,7 +469,7 @@ try {
     assert.ok(w.payload.result.git_changes.new_untracked.some((l) => l.includes('src/helper.txt')));
   });
 
-  await test('9. Concurrency limit, concurrent write conflict guard, and cancellation', async () => {
+  await test('10. Concurrency limit, concurrent write conflict guard, and cancellation', async () => {
     const t1 = await client.callTool('codex_spawn', {
       task: 'Slow write task MOCK_SLEEP_MS=8000',
       cwd: wsB,
@@ -373,7 +518,7 @@ try {
     assert.equal(w2.payload.task.status, 'cancelled');
   });
 
-  await test('10. Timeout & structured failure classification (auth, quota, permission, model)', async () => {
+  await test('11. Timeout & structured failure classification (auth, quota, permission, model)', async () => {
     const to = await client.callTool('codex_spawn', {
       task: 'Will timeout MOCK_SLEEP_MS=5000',
       cwd: wsA,
@@ -405,7 +550,7 @@ try {
     }
   });
 
-  await test('11. Recursion guard blocks nested delegation inside a Codex worker', async () => {
+  await test('12. Recursion guard blocks nested delegation inside a Codex worker', async () => {
     const nested = new McpClient({ CODEX_SUBAGENT_BRIDGE_TASK_ID: 'cxparent123456' });
     try {
       const r = await nested.callTool('codex_spawn', { task: 'Nested call', cwd: wsA, alias: 'sol-low' });
@@ -417,7 +562,7 @@ try {
     }
   });
 
-  await test('12. MCP server restart persistence and detached worker survival', async () => {
+  await test('13. MCP server restart persistence and detached worker survival', async () => {
     const sp = await client.callTool('codex_spawn', {
       task: 'Survive restart MOCK_SLEEP_MS=600',
       cwd: wsA,

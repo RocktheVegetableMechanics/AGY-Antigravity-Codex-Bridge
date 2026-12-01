@@ -16,7 +16,7 @@ Use the bundled `codex` MCP server to dispatch work to the local OpenAI Codex CL
 ## 1. Preflight (Only When Needed)
 
 - Call `codex_check` if you suspect Codex CLI, ChatGPT authentication, or the local endpoint is unhealthy.
-- Call `codex_list_models` when verifying exact model slugs, supported reasoning efforts (`low`, `medium`, `high`, `xhigh`, `max`, `ultra`), or available aliases.
+- Call `codex_list_models` when verifying exact model slugs, supported reasoning efforts (`low`, `medium`, `high`, `xhigh`, `max`, `ultra`), Fast mode / service tier support, or available aliases.
 
 ## 2. Choose Model & Reasoning Effort
 
@@ -32,7 +32,16 @@ Choose dynamically based on task complexity (always honoring explicit user reque
 | `astra-xhigh` | `gpt-6.2-astra` (`xhigh`) | Independent critical reviews, high-stakes planning, subtle root-cause analysis |
 | `astra-max` | `gpt-6.2-astra` (`max`) | Maximum-depth Astra audit (very high quota cost) |
 
-You may pass `alias` alone, `alias` + `effort` override, or explicit `model` + `effort`. Unknown models or unsupported efforts are rejected by the bridge without silent substitution.
+You may pass `alias` alone, `alias` + `effort` override, or explicit `model` + `effort`. Unknown models, unsupported efforts, or unsupported service tiers are rejected by the bridge without silent substitution.
+
+### Dynamic Fast Mode (Per-Delegation Speed Tier)
+
+You can dynamically enable or disable Codex Fast mode on any `codex_spawn` or `codex_resume` call without modifying `~/.codex/config.toml`:
+
+- `fast: true` — Explicitly enable Fast mode for this task/turn (maps to the model's Fast `service_tier`, e.g. `priority`; faster turnaround, higher quota usage).
+- `fast: false` — Explicitly disable Fast mode and force standard speed (`service_tier: "default"`), even if `~/.codex/config.toml` sets a global Fast/priority tier.
+- Omit both `fast` and `service_tier` — Inherit `~/.codex/config.toml` on `codex_spawn` (or inherit the existing task's tier on `codex_resume`).
+- `service_tier` — Optional explicit tier override (`"priority"`, `"fast"`, `"default"`, `"flex"`). Passing conflicting `fast` and `service_tier` values is rejected.
 
 ## 3. Prepare a Self-Contained Task Spec
 

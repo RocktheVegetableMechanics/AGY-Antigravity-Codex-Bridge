@@ -30,15 +30,32 @@ function getFlagValue(flag) {
   return idx >= 0 && args[idx + 1] ? args[idx + 1] : null;
 }
 
+function getAllFlagValues(flag) {
+  const vals = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === flag && args[i + 1] !== undefined) {
+      vals.push(args[i + 1]);
+      i++;
+    }
+  }
+  return vals;
+}
+
 if (args[0] === 'exec') {
   const isResume = args[1] === 'resume';
   const model = getFlagValue('-m') || 'unknown';
   const cwd = getFlagValue('-C') || process.cwd();
   const sandbox = getFlagValue('-s') || (isResume ? 'inherited' : 'unknown');
   const outFile = getFlagValue('-o');
-  const cfgVal = getFlagValue('-c') || '';
-  const effortMatch = cfgVal.match(/model_reasoning_effort="?([^"]+)"?/);
-  const effort = effortMatch ? effortMatch[1] : null;
+  const cfgVals = getAllFlagValues('-c');
+  let effort = null;
+  let serviceTier = null;
+  for (const cfgVal of cfgVals) {
+    const effortMatch = cfgVal.match(/model_reasoning_effort="?([^"]+)"?/);
+    if (effortMatch) effort = effortMatch[1];
+    const tierMatch = cfgVal.match(/service_tier="?([^"]+)"?/);
+    if (tierMatch) serviceTier = tierMatch[1];
+  }
   const resumeThread = isResume ? args[args.length - 2] : null;
 
   let prompt = '';
@@ -109,6 +126,7 @@ if (args[0] === 'exec') {
       thread_id: threadId,
       model,
       effort,
+      service_tier: serviceTier,
       sandbox,
       cwd,
       wrote_file: wrotePath,

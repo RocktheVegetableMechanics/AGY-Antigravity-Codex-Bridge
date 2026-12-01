@@ -8,10 +8,10 @@ The repository separates harness-independent execution concerns from Antigravity
    - `config.js`: Resolves data directory (`--data-dir`, `CODEX_BRIDGE_DATA_DIR`, `PLUGIN_DATA`, OS app-data fallback) and security defaults.
    - `errors.js`: Structured `BridgeError` and failure taxonomy classifier (`authentication`, `quota`, `timeout`, `cancellation`, `permission`, `model`, `concurrency`, `validation`, `state`, `runtime`).
    - `security.js`: `cwd` canonicalization + deny/allow root guards, least-privilege sandbox enforcement, recursive delegation blocking, concurrent write conflict guard, environment sanitization, and isolated detached Git worktree creation.
-   - `codex-cli.js`: Resolves local `codex` binary (unwrapping npm `.cmd` shims to `node <script>` without spawning a shell), checks `codex login status` without reading auth tokens, and reads non-secret `config.toml` fields.
-   - `catalog.js`: Discovers verified Codex models from `config.toml`'s `model_catalog_json`, `models_cache.json`, and optional localhost `/v1/models` probe; resolves aliases from `bridge/config/models.json` + `${PLUGIN_DATA}/models.local.json` with zero silent substitution.
+   - `codex-cli.js`: Resolves local `codex` binary (unwrapping npm `.cmd` shims to `node <script>` without spawning a shell), checks `codex login status` without reading auth tokens, and reads non-secret `config.toml` fields (including default `service_tier`).
+   - `catalog.js`: Discovers verified Codex models and supported `service_tiers` from `config.toml`'s `model_catalog_json`, `models_cache.json`, and optional localhost `/v1/models` probe; resolves aliases and per-task `fast` / `service_tier` overrides from `bridge/config/models.json` + `${PLUGIN_DATA}/models.local.json` with zero silent substitution.
    - `registry.js`: Atomic JSON task/session registry with `client_key` deduplication (24h TTL) and detached worker PID reconciliation across MCP restarts.
-   - `runner.js`: Full task lifecycle (`check`, `listModels`, `spawn`, `status`, `wait`, `result`, `resume`, `cancel`, `list`) backed by official `codex exec --json` and `codex exec resume --json` with detached file-fd stdio.
+   - `runner.js`: Full task lifecycle (`check`, `listModels`, `spawn`, `status`, `wait`, `result`, `resume`, `cancel`, `list`) backed by official `codex exec --json` and `codex exec resume --json` with detached file-fd stdio and per-run `-c model_reasoning_effort=...` / `-c service_tier=...` overrides.
 
 2. **MCP Transport (`bridge/mcp/` + `bridge/server.js`)** — Standard MCP stdio server:
    - Exposes 9 `codex_*` tools over newline-delimited JSON-RPC 2.0 on stdin/stdout (diagnostics on stderr only).

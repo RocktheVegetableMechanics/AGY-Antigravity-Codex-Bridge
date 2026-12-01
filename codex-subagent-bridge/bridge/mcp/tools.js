@@ -19,7 +19,7 @@ const TOOL_DEFINITIONS = [
   {
     name: 'codex_list_models',
     description:
-      'List verified Codex model identifiers (e.g. gpt-6.2-sol, gpt-6.2-astra), supported reasoning efforts (low/medium/high/xhigh/max/ultra), configurable aliases, and current auth status.',
+      'List verified Codex model identifiers (e.g. gpt-6.2-sol, gpt-6.2-astra), supported reasoning efforts (low/medium/high/xhigh/max/ultra), Fast mode / service tiers, configurable aliases, and current auth status.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -58,6 +58,14 @@ const TOOL_DEFINITIONS = [
           type: 'string',
           enum: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
           description: 'Reasoning effort level (must be supported by the selected model)'
+        },
+        fast: {
+          type: 'boolean',
+          description: 'Explicitly enable (true) or disable (false, standard speed) Codex Fast mode for this task; omit to inherit ~/.codex/config.toml'
+        },
+        service_tier: {
+          type: 'string',
+          description: 'Explicit Codex service_tier override (e.g. "priority" or "fast" for Fast mode, "default" for standard speed, "flex"). Omit to inherit ~/.codex/config.toml'
         },
         context: {
           type: 'string',
@@ -164,6 +172,14 @@ const TOOL_DEFINITIONS = [
           type: 'string',
           enum: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
           description: 'Optional reasoning effort override for the resumed turn'
+        },
+        fast: {
+          type: 'boolean',
+          description: 'Optional Fast mode override for the resumed turn (true to enable, false for standard speed; omit to inherit task setting)'
+        },
+        service_tier: {
+          type: 'string',
+          description: 'Optional Codex service_tier override for the resumed turn (e.g. "priority", "fast", "default", "flex")'
         },
         context: { type: 'string' },
         constraints: { type: 'string' },

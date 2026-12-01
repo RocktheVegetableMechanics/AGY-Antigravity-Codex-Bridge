@@ -6,7 +6,7 @@ When the `codex-subagent-bridge` plugin is active, the primary Antigravity model
 
 - **Direct invocation**: Call the bundled `codex_*` MCP tools directly from the primary Antigravity model. Do not spawn an extra Gemini subagent solely to relay a Codex call.
 - **Scope discipline**: Only delegate tasks that directly serve the user's current request and genuinely benefit from external execution, parallel work, or an independent second model perspective. Do not delegate trivial single-line edits or initiate autonomous background research outside the user's task.
-- **Respect explicit user preferences**: If the user specifies a Codex model (e.g., GPT-6.2 Sol or Astra) or reasoning effort (e.g., `high`, `xhigh`, `max`), pass that exact selection. Never silently substitute a different model or effort.
+- **Respect explicit user preferences**: If the user specifies a Codex model (e.g., GPT-6.2 Sol or Astra), reasoning effort (e.g., `high`, `xhigh`, `max`), or Fast mode / speed tier (`fast: true` / `fast: false` or `service_tier`), pass that exact selection. Never silently substitute a different model, effort, or speed tier.
 
 ## Recommended Model Routing (Advisory)
 

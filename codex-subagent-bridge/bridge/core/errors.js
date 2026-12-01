@@ -18,6 +18,7 @@ const CODE_TO_CATEGORY = {
   CONCURRENT_WRITE_CONFLICT: 'permission',
   MODEL_NOT_VERIFIED: 'model',
   EFFORT_NOT_SUPPORTED: 'model',
+  SERVICE_TIER_NOT_SUPPORTED: 'model',
   UNKNOWN_ALIAS: 'model',
   MODEL_UNAVAILABLE: 'model',
   CONCURRENCY_LIMIT: 'concurrency',
@@ -25,6 +26,7 @@ const CODE_TO_CATEGORY = {
   BAD_TASK: 'validation',
   BAD_MODEL: 'validation',
   BAD_EFFORT: 'validation',
+  BAD_SERVICE_TIER: 'validation',
   BAD_SANDBOX: 'validation',
   BAD_TIMEOUT: 'validation',
   NO_MODEL: 'validation',
@@ -85,7 +87,7 @@ function classifyFailureText(text, fallbackCode = 'PROCESS_FAILED') {
   }
 
   if (
-    /model[_\s-]?not[_\s-]?found|unsupported model|model .* does not exist|model .* is not available|reasoning effort .* not supported|invalid_model/.test(lower)
+    /model[_\s-]?not[_\s-]?found|unsupported model|model .* does not exist|model .* is not available|reasoning effort .* not supported|invalid_model|unsupported service[_\s-]?tier|service[_\s-]?tier .* not supported/.test(lower)
   ) {
     return { code: 'MODEL_UNAVAILABLE', category: 'model' };
   }

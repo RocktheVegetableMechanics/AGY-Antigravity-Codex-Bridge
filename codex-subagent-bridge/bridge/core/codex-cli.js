@@ -172,6 +172,7 @@ class CodexCli {
       model_catalog_json: null,
       model: null,
       model_reasoning_effort: null,
+      service_tier: null,
       sandbox_mode: null,
       approval_policy: null
     };
@@ -186,6 +187,7 @@ class CodexCli {
       out.model_catalog_json = matchStr('model_catalog_json');
       out.model = matchStr('model');
       out.model_reasoning_effort = matchStr('model_reasoning_effort');
+      out.service_tier = matchStr('service_tier');
       out.sandbox_mode = matchStr('sandbox_mode');
       out.approval_policy = matchStr('approval_policy');
     } catch (_) {

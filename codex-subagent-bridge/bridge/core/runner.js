@@ -122,7 +122,7 @@ class CodexRunner {
   buildExecArgs(task, run) {
     if (run.resume_thread) {
       // `codex exec resume` preserves the original session's cwd and sandbox;
-      // pass model, reasoning effort, output file, JSONL events, and thread UUID.
+      // pass model, reasoning effort, service tier (if overridden), output file, JSONL events, and thread UUID.
       const args = [
         'exec',
         'resume',
@@ -136,6 +136,9 @@ class CodexRunner {
       ];
       if (run.effort) {
         args.push('-c', `model_reasoning_effort="${run.effort}"`);
+      }
+      if (run.service_tier) {
+        args.push('-c', `service_tier="${run.service_tier}"`);
       }
       args.push(run.resume_thread, '-');
       return args;
@@ -158,6 +161,9 @@ class CodexRunner {
     ];
     if (run.effort) {
       args.push('-c', `model_reasoning_effort="${run.effort}"`);
+    }
+    if (run.service_tier) {
+      args.push('-c', `service_tier="${run.service_tier}"`);
     }
     args.push('-');
     return args;
@@ -334,6 +340,8 @@ class CodexRunner {
       status: task.status,
       model: task.model,
       effort: task.effort,
+      service_tier: task.service_tier || null,
+      fast: task.fast ?? null,
       alias: task.alias || null,
       sandbox: task.sandbox,
       cwd: task.cwd_real,
@@ -500,7 +508,9 @@ class CodexRunner {
     const selection = this.catalog.resolveSelection({
       alias: args.alias,
       model: args.model,
-      effort: args.effort
+      effort: args.effort,
+      fast: args.fast,
+      service_tier: args.service_tier
     });
 
     let timeoutMs = args.timeout_ms == null ? this.cfg.default_timeout_ms : Number(args.timeout_ms);
@@ -542,6 +552,8 @@ class CodexRunner {
       sandbox,
       model: selection.model,
       effort: selection.effort,
+      service_tier: selection.service_tier,
+      fast: selection.fast,
       timeout_ms: timeoutMs,
       started_at: nowIso,
       ended_at: null,
@@ -556,6 +568,8 @@ class CodexRunner {
       ended_at: null,
       model: selection.model,
       effort: selection.effort,
+      service_tier: selection.service_tier,
+      fast: selection.fast,
       alias: selection.alias,
       sandbox,
       cwd: args.cwd,
@@ -681,10 +695,14 @@ class CodexRunner {
       deliverables: args.deliverables
     });
 
+    const hasExplicitTier = args.fast !== undefined || args.service_tier !== undefined;
     const selection = this.catalog.resolveSelection({
       alias: args.alias,
       model: args.model || (!args.alias ? task.model : undefined),
-      effort: args.effort || (!args.alias ? task.effort : undefined)
+      effort: args.effort || (!args.alias ? task.effort : undefined),
+      fast: args.fast,
+      service_tier: args.service_tier,
+      fallback_service_tier: !hasExplicitTier ? (task.service_tier || undefined) : undefined
     });
 
     const sandboxNote =
@@ -720,6 +738,8 @@ class CodexRunner {
       sandbox: task.sandbox,
       model: selection.model,
       effort: selection.effort,
+      service_tier: selection.service_tier,
+      fast: selection.fast,
       timeout_ms: timeoutMs,
       resume_thread: task.thread_id,
       started_at: nowIso,
@@ -736,6 +756,8 @@ class CodexRunner {
     task.ended_at = null;
     task.model = selection.model;
     task.effort = selection.effort;
+    task.service_tier = selection.service_tier;
+    task.fast = selection.fast;
     task.alias = selection.alias;
     this.registry.save();
 
