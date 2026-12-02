@@ -105,11 +105,11 @@ git(wsA, ['commit', '-m', 'initial commit']);
 fs.writeFileSync(path.join(wsA, 'UNCOMMITTED_USER_WORK.txt'), 'do not touch me\n', 'utf8');
 
 class McpClient {
-  constructor(extraEnv = {}) {
+  constructor(extraEnv = {}, customDataDir = dataDir) {
     this.nextId = 1;
     this.pending = new Map();
     this.buf = '';
-    this.child = cp.spawn(process.execPath, [SERVER_PATH, '--data-dir', dataDir], {
+    this.child = cp.spawn(process.execPath, [SERVER_PATH, '--data-dir', customDataDir], {
       stdio: ['pipe', 'pipe', 'pipe'],
       env: {
         ...process.env,
@@ -212,6 +212,8 @@ try {
       'codex_cancel', 'codex_check', 'codex_list', 'codex_list_models',
       'codex_result', 'codex_resume', 'codex_spawn', 'codex_status', 'codex_wait'
     ]);
+    const spawnSchema = list.result.tools.find((t) => t.name === 'codex_spawn').inputSchema;
+    assert.deepEqual(spawnSchema.properties.sandbox.enum, ['read-only', 'workspace-write', 'danger-full-access']);
   });
 
   await test('3. codex_check & codex_list_models verify auth and custom catalog', async () => {
@@ -582,6 +584,81 @@ try {
       assert.ok(listed.payload.tasks.some((t) => t.id === survivingId));
     } finally {
       await client2.close();
+    }
+  });
+
+  await test('14. Opt-in danger-full-access preserves read-only default and enforces concurrent write guard', async () => {
+    const dangerDataDir = path.join(tmpBase, 'plugin-data-danger');
+    fs.mkdirSync(dangerDataDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dangerDataDir, 'config.local.json'),
+      JSON.stringify({
+        codex_bin: process.execPath,
+        codex_prefix_args: [MOCK_CODEX],
+        allow_danger_full_access: true,
+        max_concurrent: 2,
+        min_timeout_ms: 200,
+        enable_live_catalog_probe: false
+      }),
+      'utf8'
+    );
+
+    const dangerClient = new McpClient({}, dangerDataDir);
+    try {
+      const chk = await dangerClient.callTool('codex_check');
+      assert.equal(chk.isError, false);
+      assert.equal(chk.payload.policy.default_sandbox, 'read-only');
+      assert.equal(chk.payload.policy.allow_danger_full_access, true);
+
+      // Omitted sandbox MUST still default to read-only
+      const defaultRun = await dangerClient.callTool('codex_spawn', {
+        task: 'Verify omitted sandbox stays read-only',
+        cwd: wsA,
+        alias: 'sol-low',
+        wait: true,
+        wait_timeout_ms: 10000
+      });
+      assert.equal(defaultRun.isError, false);
+      assert.equal(defaultRun.payload.task.sandbox, 'read-only');
+      assert.equal(JSON.parse(defaultRun.payload.result.last_message).sandbox, 'read-only');
+
+      // Explicit danger-full-access succeeds when opted in
+      const dangerRun = await dangerClient.callTool('codex_spawn', {
+        task: 'Explicit danger-full-access check',
+        cwd: wsA,
+        alias: 'sol-low',
+        sandbox: 'danger-full-access',
+        wait: true,
+        wait_timeout_ms: 10000
+      });
+      assert.equal(dangerRun.isError, false);
+      assert.equal(dangerRun.payload.task.sandbox, 'danger-full-access');
+      assert.equal(JSON.parse(dangerRun.payload.result.last_message).sandbox, 'danger-full-access');
+
+      // Active danger-full-access task blocks overlapping unisolated workspace-write on same cwd
+      const slowDanger = await dangerClient.callTool('codex_spawn', {
+        task: 'Slow danger task MOCK_SLEEP_MS=8000',
+        cwd: wsB,
+        alias: 'sol-low',
+        sandbox: 'danger-full-access'
+      });
+      assert.equal(slowDanger.isError, false);
+
+      const overlap = await dangerClient.callTool('codex_spawn', {
+        task: 'Overlapping workspace-write should be blocked',
+        cwd: wsB,
+        alias: 'sol-low',
+        sandbox: 'workspace-write'
+      });
+      assert.equal(overlap.isError, true);
+      assert.equal(overlap.payload.error.code, 'CONCURRENT_WRITE_CONFLICT');
+      assert.equal(overlap.payload.error.category, 'permission');
+
+      await dangerClient.callTool('codex_cancel', { id: slowDanger.payload.task.id });
+      const cancelled = await dangerClient.callTool('codex_wait', { id: slowDanger.payload.task.id, timeout_ms: 5000 });
+      assert.equal(cancelled.payload.task.status, 'cancelled');
+    } finally {
+      await dangerClient.close();
     }
   });
 

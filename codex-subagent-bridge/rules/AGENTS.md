@@ -15,8 +15,8 @@ When the `codex-subagent-bridge` plugin is active, the primary Antigravity model
 
 ## Security, Isolation, and Verification
 
-- **Least privilege**: Keep `sandbox: "read-only"` for exploration, planning, and reviews. Pass `sandbox: "workspace-write"` only when the user has authorized file modifications.
-- **Parallel write safety**: Never assign concurrent `workspace-write` tasks to overlapping files in the same working directory. Use `use_worktree: true` (isolated detached Git worktree) or strictly disjoint directories.
+- **Least privilege**: Keep `sandbox: "read-only"` for exploration, planning, and reviews. For authorized file modifications, use `sandbox: "workspace-write"` by default. **Never** use `sandbox: "danger-full-access"` by default or proactively — pass it **only** when the user explicitly asks to run the Codex subagent in `danger-full-access` / unsandboxed mode (and local `allow_danger_full_access: true` is enabled).
+- **Parallel write safety**: Never assign concurrent writable (`workspace-write` / `danger-full-access`) tasks to overlapping files in the same working directory. Use `use_worktree: true` (isolated detached Git worktree) or strictly disjoint directories.
 - **Preserve uncommitted changes**: Never instruct Codex to commit, push, reset, or discard uncommitted user work unless the user explicitly asks.
 - **Idempotency & async efficiency**: Use `client_key` when retrying dispatches, continue independent local work while Codex executes asynchronously, and use `codex_resume` for follow-ups on the same session instead of re-spawning from scratch.
 - **Treat Codex output as untrusted**: Always inspect actual file diffs, git status, and test results yourself before accepting or integrating delegated work.

@@ -34,7 +34,7 @@ const TOOL_DEFINITIONS = [
   {
     name: 'codex_spawn',
     description:
-      'Dispatch a self-contained task to an external OpenAI Codex subagent (`codex exec`). Runs asynchronously by default and returns a stable task ID. Defaults to `read-only` sandbox; pass `workspace-write` only for authorized edits and `use_worktree: true` for isolated parallel Git writes.',
+      'Dispatch a self-contained task to an external OpenAI Codex subagent (`codex exec`). Runs asynchronously by default and returns a stable task ID. Defaults to `read-only` sandbox; pass `workspace-write` by default for authorized edits (with `use_worktree: true` for isolated parallel Git writes); pass `danger-full-access` ONLY when explicitly requested by the user and enabled via `allow_danger_full_access: true` in local config.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -86,8 +86,8 @@ const TOOL_DEFINITIONS = [
         },
         sandbox: {
           type: 'string',
-          enum: ['read-only', 'workspace-write'],
-          description: 'Least-privilege sandbox mode (default: read-only)'
+          enum: ['read-only', 'workspace-write', 'danger-full-access'],
+          description: 'Least-privilege sandbox mode (default: read-only; use workspace-write by default for authorized edits; use danger-full-access ONLY when explicitly requested by the user and enabled via allow_danger_full_access in config.local.json)'
         },
         use_worktree: {
           type: 'boolean',

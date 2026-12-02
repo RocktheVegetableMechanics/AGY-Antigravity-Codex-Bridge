@@ -58,8 +58,9 @@ Codex starts with a fresh session and reads the workspace itself. Do **not** pas
 ## 4. Enforce Least-Privilege Sandbox & Parallel Isolation
 
 - **Read-only by default**: Omit `sandbox` or pass `sandbox: "read-only"` for analysis, planning, and reviews.
-- **Authorized edits**: Pass `sandbox: "workspace-write"` only when file edits are authorized by the user's request.
-- **Parallel writes**: When running multiple write tasks concurrently against the same Git repo — or when protecting uncommitted user changes — pass `use_worktree: true`. The bridge creates an isolated detached Git worktree under `${PLUGIN_DATA}/worktrees/<task_id>` at `HEAD`, leaving the user's working tree untouched.
+- **Authorized edits (default write mode)**: Pass `sandbox: "workspace-write"` by default whenever file edits are authorized by the user's request.
+- **Explicit opt-in full access (`danger-full-access`)**: **Never** use `sandbox: "danger-full-access"` by default or on your own initiative. Pass it **only** when the user explicitly requests running Codex in `danger-full-access` / unsandboxed mode (requires local opt-in `{"allow_danger_full_access": true}` in `${PLUGIN_DATA}/config.local.json`; otherwise blocked with `SANDBOX_DENIED`).
+- **Parallel writes**: When running multiple writable (`workspace-write` / `danger-full-access`) tasks concurrently against the same Git repo — or when protecting uncommitted user changes — pass `use_worktree: true`. The bridge creates an isolated detached Git worktree under `${PLUGIN_DATA}/worktrees/<task_id>` at `HEAD`, leaving the user's working tree untouched.
 
 ## 5. Asynchronous Lifecycle Pattern
 

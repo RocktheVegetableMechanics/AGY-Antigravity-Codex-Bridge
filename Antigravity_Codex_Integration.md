@@ -1,6 +1,6 @@
 # Antigravity × OpenAI Codex 原生插件集成指南（`codex-subagent-bridge`）
 
-> **版本**：`1.1.0` ｜ **更新日期**：2026-12-01  
+> **版本**：`1.2.0` ｜ **更新日期**：2026-12-02  
 > **运行环境**：Windows 11 / Antigravity App `44.9.1`（Language Server `hub-2.36.0`）/ OpenAI Codex CLI `0.172.0`（ChatGPT 登录）/ Node.js `v24.19.0`  
 > **状态**：**已构建、全局安装并完成端到端实测验证**
 
@@ -157,8 +157,8 @@ codex_spawn(task, cwd, alias/model+effort, sandbox, use_worktree, client_key)
 
 ## 6. 权限与安全模型（桥接层代码强制执行）
 
-1. **最小权限默认只读**：`sandbox` 默认为 `read-only`；仅当用户授权代码修改时才允许传入 `workspace-write`。
-2. **禁止默认暴露无沙箱绕过**：MCP Schema 中仅开放 `read-only` 与 `workspace-write`，`danger-full-access` 默认被代码拦截（`SANDBOX_DENIED`），且永不向 Codex 传递 `--dangerously-bypass-approvals-and-sandbox`。
+1. **最小权限默认只读 / 编辑默认 `workspace-write`**：省略 `sandbox` 时默认为 `read-only`；当用户授权代码修改时默认传入 `workspace-write`。
+2. **`danger-full-access` 显式双开关门控**：MCP Schema 支持 `read-only`、`workspace-write` 与 `danger-full-access`，但桥接层默认关闭 `allow_danger_full_access: false`（直接拦截并返回 `SANDBOX_DENIED`），且永不传递 `--dangerously-bypass-approvals-and-sandbox`。仅当用户在本机 `${PLUGIN_DATA}/config.local.json` 中显式开启 `{"allow_danger_full_access": true}` **且**在任务中明确要求使用 `danger-full-access` 时才会放行；放行后仍受目录守卫与并发写冲突拦截约束。
 3. **工作目录校验**：要求绝对路径并经 `realpathSync` 规范化，默认拒绝 `~/.ssh`、`~/.aws`、`~/.azure`、`~/.gnupg`、`~/.kube`、`~/.codex`、`~/.gemini/antigravity`、`${PLUGIN_DATA}`、`${PLUGIN_ROOT}`；支持在 `${PLUGIN_DATA}/config.local.json` 配置 `allowed_roots` 白名单。
 4. **防命令注入**：直接解析 npm `.cmd` shim 为 `node <script.js>` 并以 `shell: false` + 参数数组启动，提示词经文件描述符传入，不经任何 shell 解析。
 5. **并发写安全与保护未提交改动**：

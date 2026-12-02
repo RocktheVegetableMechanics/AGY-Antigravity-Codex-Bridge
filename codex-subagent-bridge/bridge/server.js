@@ -31,7 +31,7 @@ function createBridge(overrides = {}) {
       version: cfg.server_version
     },
     instructions:
-      'Delegate concrete engineering, debugging, architecture, or independent review tasks to external OpenAI Codex subagents (GPT-6.2 Sol / Astra) running inside the local Codex CLI harness. Default sandbox is read-only; use workspace-write only for authorized edits and use_worktree:true for parallel write isolation.',
+      'Delegate concrete engineering, debugging, architecture, or independent review tasks to external OpenAI Codex subagents (GPT-6.2 Sol / Astra) running inside the local Codex CLI harness. Default sandbox is read-only; use workspace-write by default for authorized edits (and use_worktree:true for parallel write isolation); use danger-full-access only when explicitly requested by the user and enabled locally.',
     tools: TOOL_DEFINITIONS,
     handlers,
     logger

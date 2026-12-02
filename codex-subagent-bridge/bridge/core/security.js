@@ -6,6 +6,7 @@ const cp = require('child_process');
 const { BridgeError } = require('./errors');
 
 const ALLOWED_STANDARD_SANDBOXES = new Set(['read-only', 'workspace-write']);
+const WRITABLE_SANDBOXES = new Set(['workspace-write', 'danger-full-access']);
 const ALL_KNOWN_SANDBOXES = new Set(['read-only', 'workspace-write', 'danger-full-access']);
 
 function normalizeForCompare(p) {
@@ -84,16 +85,17 @@ function enforceCwdPolicy(realCwd, cfg) {
 
 function enforceSandboxPolicy(requestedSandbox, cfg) {
   const sandbox = requestedSandbox || cfg.default_sandbox || 'read-only';
+  const allowedNow = cfg.allow_danger_full_access === true ? [...ALL_KNOWN_SANDBOXES] : [...ALLOWED_STANDARD_SANDBOXES];
   if (!ALL_KNOWN_SANDBOXES.has(sandbox)) {
     throw new BridgeError('BAD_SANDBOX', `invalid sandbox mode: ${sandbox}`, {
-      allowed: [...ALLOWED_STANDARD_SANDBOXES]
+      allowed: allowedNow
     });
   }
   if (sandbox === 'danger-full-access') {
     if (cfg.allow_danger_full_access !== true) {
       throw new BridgeError(
         'SANDBOX_DENIED',
-        'danger-full-access is disabled by bridge least-privilege policy; use read-only or workspace-write',
+        'danger-full-access is disabled by bridge least-privilege policy (set allow_danger_full_access: true in ${PLUGIN_DATA}/config.local.json to opt in); use read-only or workspace-write',
         { allowed: [...ALLOWED_STANDARD_SANDBOXES] }
       );
     }
@@ -114,11 +116,11 @@ function enforceRecursionGuard(env = process.env) {
 }
 
 function enforceConcurrentWriteSafety(realCwd, sandbox, useWorktree, activeTasks, allowConcurrentWrite = false) {
-  if (sandbox !== 'workspace-write' || useWorktree === true || allowConcurrentWrite === true) {
+  if (!WRITABLE_SANDBOXES.has(sandbox) || useWorktree === true || allowConcurrentWrite === true) {
     return;
   }
   const overlapping = activeTasks.filter((t) => {
-    if (t.sandbox !== 'workspace-write') return false;
+    if (!WRITABLE_SANDBOXES.has(t.sandbox)) return false;
     const targetDir = t.execution_cwd || t.cwd_real;
     if (!targetDir) return false;
     return isUnder(realCwd, targetDir) || isUnder(targetDir, realCwd);
@@ -126,7 +128,7 @@ function enforceConcurrentWriteSafety(realCwd, sandbox, useWorktree, activeTasks
   if (overlapping.length > 0) {
     throw new BridgeError(
       'CONCURRENT_WRITE_CONFLICT',
-      'another workspace-write Codex task is already active on an overlapping directory; set use_worktree:true for Git isolation or wait for the active task to finish',
+      'another writable Codex task (workspace-write or danger-full-access) is already active on an overlapping directory; set use_worktree:true for Git isolation or wait for the active task to finish',
       {
         requested_cwd: realCwd,
         conflicting_task_ids: overlapping.map((t) => t.id)

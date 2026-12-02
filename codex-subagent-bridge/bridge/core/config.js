@@ -112,7 +112,7 @@ function createConfig(overrides = {}) {
 
   const defaults = {
     server_name: 'codex-subagent-bridge',
-    server_version: '1.1.0',
+    server_version: '1.2.0',
     harness: overrides.harness || cli.harness || (process.env.ANTIGRAVITY_AGENT || process.env.PLUGIN_ROOT ? 'antigravity' : 'generic'),
     codex_bin: 'codex',
     codex_prefix_args: [],

@@ -15,7 +15,7 @@ Native Antigravity plugin (`codex-subagent-bridge`) enabling any Antigravity orc
 # Strict manifest & structure validation
 node .\codex-subagent-bridge\scripts\validate-plugin.mjs --strict .\codex-subagent-bridge
 
-# Run zero-quota automated MCP & security test suite (13/13 assertions)
+# Run zero-quota automated MCP & security test suite (14/14 assertions)
 node .\codex-subagent-bridge\tests\test-core-and-mcp.mjs
 
 # Install or update globally (~/.gemini/config/plugins/codex-subagent-bridge)
